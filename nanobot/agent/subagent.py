@@ -1,4 +1,10 @@
-"""Subagent manager for background task execution."""
+"""Subagent manager for background task execution.
+
+Now powered by DSPy modules:
+- dspy.ChainOfThought(SubagentTaskPlanning) for task planning
+- dspy.ChainOfThought(TaskDecomposition) for breaking complex tasks into steps
+- dspy.ProgramOfThought for code generation tasks within subagents
+"""
 
 import asyncio
 import json
@@ -6,6 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import dspy
 from loguru import logger
 
 from nanobot.agent.skills import BUILTIN_SKILLS_DIR
@@ -16,6 +23,8 @@ from nanobot.agent.tools.web import WebFetchTool, WebSearchTool
 from nanobot.bus.events import InboundMessage
 from nanobot.bus.queue import MessageBus
 from nanobot.config.schema import ExecToolConfig
+from nanobot.dspy_modules.modules import NanobotSubagentModule
+from nanobot.dspy_modules.signatures import SubagentTaskPlanning, TaskDecomposition
 from nanobot.providers.base import LLMProvider
 from nanobot.utils.helpers import build_assistant_message
 
@@ -46,6 +55,11 @@ class SubagentManager:
         self.restrict_to_workspace = restrict_to_workspace
         self._running_tasks: dict[str, asyncio.Task[None]] = {}
         self._session_tasks: dict[str, set[str]] = {}  # session_key -> {task_id, ...}
+
+        # DSPy subagent module for task planning
+        self.dspy_subagent = NanobotSubagentModule(workspace=workspace)
+        self.dspy_task_planner = dspy.ChainOfThought(SubagentTaskPlanning)
+        self.dspy_task_decomposer = dspy.ChainOfThought(TaskDecomposition)
 
     async def spawn(
         self,

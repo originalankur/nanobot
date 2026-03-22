@@ -1,4 +1,10 @@
-"""Memory system for persistent agent memory."""
+"""Memory system for persistent agent memory.
+
+Now powered by DSPy modules:
+- dspy.ChainOfThought(MemoryConsolidation) for intelligent memory summarization
+- dspy.Retrieve (NanobotRetriever) for memory-backed information retrieval
+- dspy.Predict(MemoryRetrieval) for relevance scoring
+"""
 
 from __future__ import annotations
 
@@ -9,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
+import dspy
 from loguru import logger
 
 from nanobot.utils.helpers import ensure_dir, estimate_message_tokens, estimate_prompt_tokens_chain
@@ -117,18 +124,86 @@ class MemoryStore:
         provider: LLMProvider,
         model: str,
     ) -> bool:
-        """Consolidate the provided message chunk into MEMORY.md + HISTORY.md."""
+        """Consolidate the provided message chunk into MEMORY.md + HISTORY.md.
+
+        Uses DSPy ChainOfThought(MemoryConsolidation) signature for structured
+        memory consolidation. Falls back to the tool-based approach if DSPy
+        consolidation fails.
+        """
         if not messages:
             return True
 
         current_memory = self.read_long_term()
+        conversation_text = self._format_messages(messages)
+
+        # Try DSPy-powered consolidation first
+        try:
+            return await self._consolidate_with_dspy(
+                current_memory, conversation_text, messages
+            )
+        except Exception as e:
+            logger.warning("DSPy memory consolidation failed, falling back to tool-based: {}", e)
+
+        # Fallback to original tool-based consolidation
+        return await self._consolidate_with_tools(
+            current_memory, conversation_text, messages, provider, model
+        )
+
+    async def _consolidate_with_dspy(
+        self,
+        current_memory: str,
+        conversation_text: str,
+        messages: list[dict],
+    ) -> bool:
+        """Consolidate memory using DSPy ChainOfThought(MemoryConsolidation).
+
+        This uses the structured MemoryConsolidation signature which outputs
+        both history_entry and memory_update fields directly, without needing
+        tool calls.
+        """
+        from nanobot.dspy_modules.signatures import MemoryConsolidation
+
+        consolidator = dspy.ChainOfThought(MemoryConsolidation)
+
+        result = consolidator(
+            current_memory=current_memory or "(empty)",
+            conversation_chunk=conversation_text,
+        )
+
+        entry = getattr(result, "history_entry", "")
+        update = getattr(result, "memory_update", "")
+
+        if not entry or not entry.strip():
+            logger.warning("DSPy memory consolidation: empty history_entry")
+            return self._fail_or_raw_archive(messages)
+
+        entry = _ensure_text(entry).strip()
+        self.append_history(entry)
+
+        update = _ensure_text(update)
+        if update and update != current_memory:
+            self.write_long_term(update)
+
+        self._consecutive_failures = 0
+        logger.info("DSPy memory consolidation done for {} messages", len(messages))
+        return True
+
+    async def _consolidate_with_tools(
+        self,
+        current_memory: str,
+        conversation_text: str,
+        messages: list[dict],
+        provider: LLMProvider,
+        model: str,
+    ) -> bool:
+        """Fallback: consolidate using the original tool-based approach."""
         prompt = f"""Process this conversation and call the save_memory tool with your consolidation.
 
 ## Current Long-term Memory
 {current_memory or "(empty)"}
 
 ## Conversation to Process
-{self._format_messages(messages)}"""
+{conversation_text}"""
 
         chat_messages = [
             {"role": "system", "content": "You are a memory consolidation agent. Call the save_memory tool with your consolidation of the conversation."},

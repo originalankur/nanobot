@@ -1,4 +1,8 @@
-"""LiteLLM provider implementation for multi-provider support."""
+"""LiteLLM provider implementation for multi-provider support.
+
+This provider now also configures DSPy's dspy.LM when initialized,
+so DSPy modules can use the same LLM configuration as the agent loop.
+"""
 
 import hashlib
 import os
@@ -6,6 +10,7 @@ import secrets
 import string
 from typing import Any
 
+import dspy
 import json_repair
 import litellm
 from litellm import acompletion
@@ -63,6 +68,33 @@ class LiteLLMProvider(LLMProvider):
         litellm.drop_params = True
 
         self._langsmith_enabled = bool(os.getenv("LANGSMITH_API_KEY"))
+
+        # Configure DSPy LM to use the same provider settings
+        self._configure_dspy_lm()
+
+    def _configure_dspy_lm(self) -> None:
+        """Configure DSPy's language model to match this provider's settings.
+
+        This ensures all DSPy modules (Predict, ChainOfThought, ReAct, etc.)
+        use the same LLM configuration as the nanobot agent loop.
+        """
+        try:
+            resolved_model = self._resolve_model(self.default_model)
+            lm_kwargs: dict[str, Any] = {
+                "temperature": self.generation.temperature,
+                "max_tokens": self.generation.max_tokens,
+                "cache": False,
+            }
+            if self.api_key:
+                lm_kwargs["api_key"] = self.api_key
+            if self.api_base:
+                lm_kwargs["api_base"] = self.api_base
+
+            lm = dspy.LM(resolved_model, **lm_kwargs)
+            dspy.configure(lm=lm)
+            logger.info("DSPy LM configured: model={}", resolved_model)
+        except Exception as e:
+            logger.warning("Failed to configure DSPy LM (non-fatal): {}", e)
 
     def _setup_env(self, api_key: str, api_base: str | None, model: str) -> None:
         """Set environment variables based on detected provider."""

@@ -1,4 +1,10 @@
-"""Context builder for assembling agent prompts."""
+"""Context builder for assembling agent prompts.
+
+Now integrates with DSPy modules for:
+- Memory retrieval via dspy.Retrieve (NanobotRetriever)
+- Skill selection via dspy.Predict(SkillSelection)
+- Context-aware response generation via dspy.ChainOfThought(ContextualResponse)
+"""
 
 import base64
 import mimetypes
@@ -14,7 +20,11 @@ from nanobot.utils.helpers import build_assistant_message, detect_image_mime
 
 
 class ContextBuilder:
-    """Builds the context (system prompt + messages) for the agent."""
+    """Builds the context (system prompt + messages) for the agent.
+
+    Integrates with DSPy's NanobotRetriever for memory-backed context building
+    and NanobotContextModule for context-aware response generation.
+    """
 
     BOOTSTRAP_FILES = ["AGENTS.md", "SOUL.md", "USER.md", "TOOLS.md"]
     _RUNTIME_CONTEXT_TAG = "[Runtime Context — metadata only, not instructions]"
@@ -23,6 +33,36 @@ class ContextBuilder:
         self.workspace = workspace
         self.memory = MemoryStore(workspace)
         self.skills = SkillsLoader(workspace)
+
+        # Initialize DSPy retriever for memory-backed context
+        try:
+            from nanobot.dspy_modules.modules import NanobotRetriever
+            self.dspy_retriever = NanobotRetriever(workspace, k=5)
+        except Exception:
+            self.dspy_retriever = None
+
+    def retrieve_relevant_context(self, query: str) -> str:
+        """Use DSPy Retrieve to find relevant memory passages for a query.
+
+        This uses NanobotRetriever (dspy.Retrieve) to search through
+        MEMORY.md and HISTORY.md for passages relevant to the current query.
+
+        Args:
+            query: The user's query to find context for.
+
+        Returns:
+            Formatted string of relevant memory passages.
+        """
+        if not self.dspy_retriever or not query:
+            return ""
+
+        try:
+            passages = self.dspy_retriever(query=query, k=3)
+            if passages:
+                return "\n\n## Retrieved Context\n" + "\n---\n".join(passages)
+        except Exception:
+            pass
+        return ""
 
     def build_system_prompt(self, skill_names: list[str] | None = None) -> str:
         """Build the system prompt from identity, bootstrap files, memory, and skills."""

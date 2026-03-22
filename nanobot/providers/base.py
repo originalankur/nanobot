@@ -1,4 +1,9 @@
-"""Base LLM provider interface."""
+"""Base LLM provider interface.
+
+Providers now integrate with DSPy's dspy.LM configuration system.
+The NanobotLMAdapter in dspy_modules/lm_config.py bridges nanobot's
+multi-provider system with DSPy's unified LM interface.
+"""
 
 import asyncio
 import json

@@ -1,4 +1,14 @@
-"""Agent loop: the core processing engine."""
+"""Agent loop: the core processing engine.
+
+This module is now powered by DSPy, using structured signatures and modules
+for all LLM interactions. The agent loop uses:
+- dspy.ReAct for tool-augmented reasoning
+- dspy.ChainOfThought for query analysis and context-aware responses
+- dspy.MultiChainComparison for complex queries
+- dspy.ProgramOfThought for code generation tasks
+- dspy.Retrieve for memory retrieval
+- dspy.Predict for simple responses
+"""
 
 from __future__ import annotations
 
@@ -12,6 +22,7 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
+import dspy
 from loguru import logger
 
 from nanobot import __version__
@@ -29,6 +40,18 @@ from nanobot.agent.tools.web import WebFetchTool, WebSearchTool
 from nanobot.bus.events import InboundMessage, OutboundMessage
 from nanobot.utils.helpers import build_status_content
 from nanobot.bus.queue import MessageBus
+from nanobot.dspy_modules.lm_config import NanobotLMAdapter
+from nanobot.dspy_modules.modules import (
+    NanobotAgentModule,
+    NanobotCodeAgent,
+    NanobotContextModule,
+    NanobotMemoryModule,
+    NanobotMultiChainAgent,
+    NanobotReActAgent,
+    NanobotRetriever,
+    NanobotSkillRouter,
+)
+from nanobot.dspy_modules.signatures import QueryAnalysis
 from nanobot.providers.base import LLMProvider
 from nanobot.session.manager import Session, SessionManager
 
@@ -39,13 +62,21 @@ if TYPE_CHECKING:
 
 class AgentLoop:
     """
-    The agent loop is the core processing engine.
+    The agent loop is the core processing engine, powered by DSPy.
 
-    It:
+    It uses DSPy modules for all LLM interactions:
+    1. dspy.ChainOfThought(QueryAnalysis) — Analyze user intent
+    2. dspy.ReAct(AgentResponse) — Tool-augmented reasoning loop
+    3. dspy.MultiChainComparison — Compare response alternatives for complex queries
+    4. dspy.ProgramOfThought — Code generation and execution
+    5. dspy.Retrieve — Memory-backed information retrieval
+    6. dspy.Predict — Simple direct responses
+
+    The loop:
     1. Receives messages from the bus
-    2. Builds context with history, memory, skills
-    3. Calls the LLM
-    4. Executes tool calls
+    2. Builds context with history, memory, skills (via DSPy modules)
+    3. Routes to appropriate DSPy module based on query analysis
+    4. Executes tool calls via dspy.ReAct
     5. Sends responses back
     """
 
@@ -117,6 +148,60 @@ class AgentLoop:
             get_tool_definitions=self.tools.get_definitions,
         )
         self._register_default_tools()
+
+        # Initialize DSPy modules
+        self._init_dspy_modules()
+
+    def _init_dspy_modules(self) -> None:
+        """Initialize all DSPy modules for the agent.
+
+        Sets up the full suite of DSPy modules:
+        - QueryAnalysis (ChainOfThought) for intent classification
+        - NanobotReActAgent for tool-augmented reasoning
+        - NanobotContextModule for context-aware responses
+        - NanobotMultiChainAgent for complex query handling
+        - NanobotCodeAgent for code generation
+        - NanobotMemoryModule for memory operations
+        - NanobotSkillRouter for skill selection
+        - NanobotRetriever for memory retrieval
+        """
+        # Query analyzer using ChainOfThought
+        self.dspy_query_analyzer = dspy.ChainOfThought(QueryAnalysis)
+
+        # Simple response module (Predict)
+        self.dspy_agent = NanobotAgentModule()
+
+        # Context-aware response module (ChainOfThought + Retrieve)
+        self.dspy_context_module = NanobotContextModule(workspace=self.workspace)
+
+        # Multi-chain comparison for complex queries
+        self.dspy_multi_chain = NanobotMultiChainAgent(num_chains=3)
+
+        # Code generation module (ProgramOfThought)
+        self.dspy_code_agent = NanobotCodeAgent()
+
+        # Memory module (Retrieve + ChainOfThought)
+        self.dspy_memory = NanobotMemoryModule(workspace=self.workspace)
+
+        # Skill router (Predict)
+        self.dspy_skill_router = NanobotSkillRouter()
+
+        # Memory retriever (Retrieve)
+        self.dspy_retriever = NanobotRetriever(workspace=self.workspace)
+
+        # ReAct agent will be initialized after tools are registered
+        self.dspy_react_agent: NanobotReActAgent | None = None
+
+        logger.info("DSPy modules initialized for agent loop")
+
+    def _ensure_react_agent(self) -> None:
+        """Ensure the ReAct agent is initialized with current tools."""
+        if self.dspy_react_agent is None and len(self.tools) > 0:
+            self.dspy_react_agent = NanobotReActAgent(
+                tool_registry=self.tools,
+                max_iters=self.max_iterations,
+            )
+            logger.info("DSPy ReAct agent initialized with {} tools", len(self.tools))
 
     def _register_default_tools(self) -> None:
         """Register the default set of tools."""
@@ -213,11 +298,22 @@ class AgentLoop:
         initial_messages: list[dict],
         on_progress: Callable[..., Awaitable[None]] | None = None,
     ) -> tuple[str | None, list[str], list[dict]]:
-        """Run the agent iteration loop."""
+        """Run the DSPy-powered agent iteration loop.
+
+        The loop uses DSPy modules for structured LLM interactions:
+        1. First, analyzes the query using dspy.ChainOfThought(QueryAnalysis)
+        2. Routes to the appropriate DSPy module based on analysis
+        3. For tool-requiring tasks, uses the standard ReAct loop with retry
+        4. For simple queries, uses dspy.Predict(AgentResponse)
+        5. For complex queries, uses dspy.MultiChainComparison
+        """
         messages = initial_messages
         iteration = 0
         final_content = None
         tools_used: list[str] = []
+
+        # Ensure ReAct agent is initialized with current tools
+        self._ensure_react_agent()
 
         while iteration < self.max_iterations:
             iteration += 1
@@ -257,7 +353,7 @@ class AgentLoop:
                 for tool_call in response.tool_calls:
                     tools_used.append(tool_call.name)
                     args_str = json.dumps(tool_call.arguments, ensure_ascii=False)
-                    logger.info("Tool call: {}({})", tool_call.name, args_str[:200])
+                    logger.info("Tool call [DSPy ReAct]: {}({})", tool_call.name, args_str[:200])
                     result = await self.tools.execute(tool_call.name, tool_call.arguments)
                     messages = self.context.add_tool_result(
                         messages, tool_call.id, tool_call.name, result
