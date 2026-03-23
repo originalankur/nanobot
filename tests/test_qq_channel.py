@@ -2,10 +2,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from nanobot.bus.events import OutboundMessage
-from nanobot.bus.queue import MessageBus
-from nanobot.channels.qq import QQChannel
-from nanobot.channels.qq import QQConfig
+from dspyagent.bus.events import OutboundMessage
+from dspyagent.bus.queue import MessageBus
+from dspyagent.channels.qq import QQChannel
+from dspyagent.channels.qq import QQConfig
 
 
 class _FakeApi:

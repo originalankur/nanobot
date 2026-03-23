@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pytest import mark
 
-from nanobot.bus.events import OutboundMessage
-from nanobot.channels.feishu import FeishuChannel
+from dspyagent.bus.events import OutboundMessage
+from dspyagent.channels.feishu import FeishuChannel
 
 
 @pytest.fixture

@@ -2,32 +2,32 @@
 
 import pytest
 
-from nanobot.dspy_modules.lm_config import (
-    NanobotLMAdapter,
+from dspyagent.dspy_modules.lm_config import (
+    DspyagentLMAdapter,
     configure_dspy_lm,
 )
 
 
-class TestNanobotLMAdapter:
-    """Test the NanobotLMAdapter."""
+class TestDspyagentLMAdapter:
+    """Test the DspyagentLMAdapter."""
 
     def test_init_without_config(self):
         """Adapter should work without config."""
-        adapter = NanobotLMAdapter()
+        adapter = DspyagentLMAdapter()
         assert adapter.config is None
         assert adapter.lm is None
 
     def test_init_with_config(self):
         """Adapter should accept config object."""
-        from nanobot.config.schema import Config
+        from dspyagent.config.schema import Config
 
         config = Config()
-        adapter = NanobotLMAdapter(config)
+        adapter = DspyagentLMAdapter(config)
         assert adapter.config is config
 
     def test_resolve_model_standard(self):
         """Should resolve standard provider models."""
-        adapter = NanobotLMAdapter()
+        adapter = DspyagentLMAdapter()
 
         # Anthropic models don't need prefix
         result = adapter._resolve_model_for_dspy("claude-sonnet-4-5", "anthropic")
@@ -39,7 +39,7 @@ class TestNanobotLMAdapter:
 
     def test_resolve_model_gateway(self):
         """Should resolve gateway provider models."""
-        adapter = NanobotLMAdapter()
+        adapter = DspyagentLMAdapter()
 
         result = adapter._resolve_model_for_dspy("claude-3-opus", "openrouter")
         assert "openrouter" in result

@@ -1,12 +1,12 @@
 [project]
-name = "nanobot-ai"
+name = "dspyagent-ai"
 version = "0.1.4.post5"
 description = "A lightweight personal AI assistant framework"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.11"
 license = {text = "MIT"}
 authors = [
-    {name = "nanobot contributors"}
+    {name = "dspyagent contributors"}
 ]
 keywords = ["ai", "agent", "chatbot"]
 classifiers = [
@@ -73,7 +73,7 @@ dev = [
 ]
 
 [project.scripts]
-nanobot = "nanobot.cli.commands:app"
+dspyagent = "dspyagent.cli.commands:app"
 
 [build-system]
 requires = ["hatchling"]
@@ -84,24 +84,24 @@ allow-direct-references = true
 
 [tool.hatch.build]
 include = [
-    "nanobot/**/*.py",
-    "nanobot/templates/**/*.md",
-    "nanobot/skills/**/*.md",
-    "nanobot/skills/**/*.sh",
+    "dspyagent/**/*.py",
+    "dspyagent/templates/**/*.md",
+    "dspyagent/skills/**/*.md",
+    "dspyagent/skills/**/*.sh",
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["nanobot"]
+packages = ["dspyagent"]
 
 [tool.hatch.build.targets.wheel.sources]
-"nanobot" = "nanobot"
+"dspyagent" = "dspyagent"
 
 [tool.hatch.build.targets.wheel.force-include]
-"bridge" = "nanobot/bridge"
+"bridge" = "dspyagent/bridge"
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "nanobot/",
+    "dspyagent/",
     "bridge/",
     "README.md",
     "LICENSE",

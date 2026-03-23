@@ -3,11 +3,11 @@ x-common-config: &common-config
     context: .
     dockerfile: Dockerfile
   volumes:
-    - ~/.nanobot:/root/.nanobot
+    - ~/.dspyagent:/root/.dspyagent
 
 services:
-  nanobot-gateway:
-    container_name: nanobot-gateway
+  dspyagent-gateway:
+    container_name: dspyagent-gateway
     <<: *common-config
     command: ["gateway"]
     restart: unless-stopped
@@ -22,7 +22,7 @@ services:
           cpus: '0.25'
           memory: 256M
   
-  nanobot-cli:
+  dspyagent-cli:
     <<: *common-config
     profiles:
       - cli

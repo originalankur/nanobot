@@ -3,8 +3,8 @@
 import pytest
 import dspy
 
-from nanobot.dspy_modules.optimizers import (
-    NanobotOptimizer,
+from dspyagent.dspy_modules.optimizers import (
+    DspyagentOptimizer,
     create_training_set,
     evaluate_agent,
     memory_consolidation_metric,
@@ -32,7 +32,7 @@ class TestResponseQualityMetric:
         """A good, reasonable response should score well."""
         example = dspy.Example(user_message="Hello")
         prediction = dspy.Prediction(
-            response="Hello! I'm nanobot, your AI assistant. How can I help you today?"
+            response="Hello! I'm dspyagent, your AI assistant. How can I help you today?"
         )
         score = response_quality_metric(example, prediction)
         assert score > 0.3
@@ -156,23 +156,23 @@ class TestCreateTrainingSet:
         assert training_data[0].response == "Custom answer"
 
 
-class TestNanobotOptimizer:
-    """Test the NanobotOptimizer."""
+class TestDspyagentOptimizer:
+    """Test the DspyagentOptimizer."""
 
     def test_valid_strategies(self):
         """Should accept all valid strategies."""
-        for strategy in NanobotOptimizer.STRATEGIES:
-            optimizer = NanobotOptimizer(strategy=strategy)
+        for strategy in DspyagentOptimizer.STRATEGIES:
+            optimizer = DspyagentOptimizer(strategy=strategy)
             assert optimizer.strategy == strategy
 
     def test_invalid_strategy_raises(self):
         """Should raise ValueError for invalid strategy."""
         with pytest.raises(ValueError, match="Unknown strategy"):
-            NanobotOptimizer(strategy="nonexistent")
+            DspyagentOptimizer(strategy="nonexistent")
 
     def test_default_params(self):
         """Should have sensible default parameters."""
-        optimizer = NanobotOptimizer()
+        optimizer = DspyagentOptimizer()
         assert optimizer.strategy == "bootstrap_few_shot"
         assert optimizer.max_bootstrapped_demos == 4
         assert optimizer.max_labeled_demos == 8
@@ -180,7 +180,7 @@ class TestNanobotOptimizer:
 
     def test_custom_params(self):
         """Should accept custom parameters."""
-        optimizer = NanobotOptimizer(
+        optimizer = DspyagentOptimizer(
             strategy="mipro",
             max_bootstrapped_demos=8,
             max_labeled_demos=16,

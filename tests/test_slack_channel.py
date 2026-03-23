@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from nanobot.bus.events import OutboundMessage
-from nanobot.bus.queue import MessageBus
-from nanobot.channels.slack import SlackChannel
-from nanobot.channels.slack import SlackConfig
+from dspyagent.bus.events import OutboundMessage
+from dspyagent.bus.queue import MessageBus
+from dspyagent.channels.slack import SlackChannel
+from dspyagent.channels.slack import SlackConfig
 
 
 class _FakeAsyncWebClient:

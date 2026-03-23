@@ -2,7 +2,7 @@
 
 import pytest
 
-from nanobot.dspy_modules.signatures import (
+from dspyagent.dspy_modules.signatures import (
     AgentResponse,
     ContextualResponse,
     MemoryConsolidation,

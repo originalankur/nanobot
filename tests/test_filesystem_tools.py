@@ -2,7 +2,7 @@
 
 import pytest
 
-from nanobot.agent.tools.filesystem import (
+from dspyagent.agent.tools.filesystem import (
     EditFileTool,
     ListDirTool,
     ReadFileTool,
@@ -306,7 +306,7 @@ class TestWorkspaceRestriction:
 
     @pytest.mark.asyncio
     async def test_extra_dirs_does_not_widen_write(self, tmp_path):
-        from nanobot.agent.tools.filesystem import WriteFileTool
+        from dspyagent.agent.tools.filesystem import WriteFileTool
 
         workspace = tmp_path / "ws"
         workspace.mkdir()
